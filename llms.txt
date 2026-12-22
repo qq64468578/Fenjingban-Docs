@@ -1,0 +1,30 @@
+# 分镜板 · AI 使用说明与运镜规范 · R7.30
+
+Windows 版。请按用户的任务选择相应章节。原工程只读，编辑在授权副本进行。下列数字和练习镜头只作示例。先分清画稿、时间轴、2D 摄像机与三维机位。
+
+## 通用入口
+
+- [完整纯文本](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/llms-full.txt)
+- [网页目录](https://github.com/qq64468578/Fenjingban-Docs)
+
+## 按任务阅读
+
+- [工程、原稿保护与时间换算](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/01-projects.md)
+- [笔刷、勾线、套索填色与动态模糊](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/02-drawing.md)
+- [帧格、镜头剪辑和调时](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/03-timeline.md)
+- [2D 摄像机与编号选键](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/04-camera.md)
+- [Blender 原生 Dolly、背景集合与运镜制作要求](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/05-blender.md)
+- [按参考视频重建机位与走位](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/06-from-video.md)
+- [在已有手绘分镜上修运镜](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/07-revise.md)
+- [3D 工作台、角色、参考和帧格道具](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/08-stage.md)
+- [特效、空间定位与手绘工坊](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/09-effects.md)
+- [文字轨、字幕、影片与 Storyboard Pro](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/10-text-export.md)
+- [新对话开工单与交付检查](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/11-checklist.md)
+- [参考视频、换机和恢复](https://raw.githubusercontent.com/qq64468578/Fenjingban-Docs/main/docs/12-reference.md)
+
+## 关键规则
+
+1. 核准镜号、帧率、全片时间、镜内帧与 Blender 源帧。分清普通画布、时间轴帧格、2D 摄像机和 3D 背景机位。
+2. 2D 摄像机先打键再调。停在两键之间默认编辑右侧关键帧，手动选取景框、轨迹圆号或时间轴菱形后，编辑所选键，播放头保持原位。
+3. 三维运镜使用 Add Camera Rigs 的原生 Dolly，已有合规绑定应保留。摄影师面对被摄者判断左右。先真实走位再构图。焦距按画面选择。场景及相应控制器放在顶层「背景」，人物、独立手持物、摄影机、Dolly、Widgets 分开。
+4. 原件只读，保护未保存工作。只在指定副本处理。未能重开或试导入时，不要声称已验证。禁止将项目或凭据放入公开库。
