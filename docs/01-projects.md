@@ -1,6 +1,28 @@
 # 01　认清工程、画稿和时间
 
-适用分镜板 R7.32。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
+适用分镜板 R7.33。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
+
+## R7.33　本机 CLI
+
+个人练习版可以让已获授权的本机工具读到未保存的画稿。只想了解功能，直接阅读本节即可。仅凭文档链接无法读取工程。以下操作只适用于个人练习环境。务必先得到画师允许，确认同一 Windows 账户下的程序都可信。切勿将命令输出、工程路径或画面自动发到外部。
+
+1. 画师在分镜板目标窗口点「文件 → 本机 CLI → 授权当前工程…」。授权 30 分钟，切换工程或撤销授权就会失效。遇到多个实例，让画师在正确的窗口完成授权。
+2. 在软件目录的终端用 `fjb --help`、`fjb capabilities --json` 检查版本和能力。PowerShell 运行当前目录命令时请在 fjb 前加点和反斜线。
+3. 用 `fjb project info --current --json` 核对当前帧、选区、未保存状态和版本。用 `fjb snapshot create --current --source live --json` 取当前稳定画面，获取 snapshot 和 revision。笔还没抬起时如果返回 BUSY，稍后再试。只有画师明确要看磁盘旧稿时才使用 saved。
+4. 将下面的 SNAP 替换为刚取得的 snapshot。时间轴、机位与画面用同一份快照。举例假设第一镜至少有 48 帧，先核对镜头清单和帧长。
+
+```text
+fjb shot list --snapshot SNAP --json
+fjb timeline export --snapshot SNAP --shot SC01 --frames 1:48 --json
+fjb camera export --snapshot SNAP --shot SC01 --type 2d --samples keys --json
+fjb camera export --snapshot SNAP --shot SC01 --type 3d --samples frames --json
+fjb frame render --snapshot SNAP --shot SC01 --frames 12 --layers visible --out ./take12 --json
+fjb snapshot release --snapshot SNAP
+```
+
+镜内帧从 1 开始，范围含首尾。global_frame 为全片第几帧，timeline_frame 可含负片头。keys 给出显式键，frames 给出逐帧取值。二维默认读取画稿取景，三维默认读取背景机位。只支持原生可见合成，导出要用本机固定盘上尚不存在的子文件夹。完成后核对数量、revision 和 stale。若已过期，说明快照之后有变化，请重新取得授权范围内的新快照。不要在读取失败后自行寻找工程、恢复副本或窗口截图。
+
+P0 可读快照、导出数值和可见帧，不能用命令改动摄像机或画稿。公司候选只允许管理员批准的本地任务和状态，不能用上述练习命令获取素材。未经账户和网络隔离验证，请勿用于生产。
 
 ## 先找对地方
 
