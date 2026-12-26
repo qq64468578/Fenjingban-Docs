@@ -1,15 +1,15 @@
 # 01　认清工程、画稿和时间
 
-适用分镜板 R7.34。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
+适用分镜板 R7.35。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
 
-## R7.34　本机 CLI 修改已画好的分镜
+## R7.35　本机 CLI 检查和优化完成稿
 
 个人练习版面向已完成的画稿。用户只要求检查时，读画面、时间轴和机位，报告问题所在镜头与帧号。要求试改时先做预览，得到用户对这份方案的确认再应用。只给出手册链接不会开放工程。调用方需要在画师的电脑上运行本机程序。本机接口不需要联网或 AI 账号，外部 AI 工具如何处理数据取决于该工具。不要自动外发画面、路径或台词。
 
 ### 从当前画面开始
 
 1. 在目标窗口点 **文件 → 本机 CLI → 授权当前工程…**。同一 Windows 账户下的本机程序将能读取当前工程，包括未保存的画稿、名称和路径。只在可信的个人环境使用。授权 30 分钟，换工程或撤销授权即失效。
-2. 以下命令在软件目录运行。PowerShell 把 `fjb` 写作 `.\fjb`。先检查 `capabilities` 里的 `edit_ops` 和 `render_modes`。如果缺失，检查两个程序的版本。用 `project info` 核对镜头和选区。稳定画稿使用 `live`，只有明确要看已保存文件时才用 `saved`。笔画未落定时等抬笔再试。
+2. 以下命令在软件目录运行。PowerShell 把 `fjb` 写作 `.\fjb`。先检查 `capabilities` 中用于复查的 `review_kinds` 以及 `edit_ops` 和 `render_modes`。如果缺失，检查两个程序的版本。用 `project info` 核对镜头和选区。稳定画稿使用 `live`，只有明确要看已保存文件时才用 `saved`。笔画未落定时等抬笔再试。
 3. 将 SNAP 替换为刚取得的 `snapshot`。示例假设 SC01 有 48 帧。先确认实际镜长、轨号、格号与格内画布编号，再选定检查区间。镜内帧从 1 开始，含首尾。global_frame 为全片第几帧，timeline_frame 可含负片头。
 
 ```text
@@ -40,6 +40,34 @@ fjb frame render --snapshot SNAP --shot SC01 --frames 12:36 --layers background 
 - 隐藏层、透明层或空白格可能输出全透明图。canvas 编号在不同格中可能指向不同内容，应逐格核对。区间内有格不存在此编号时拒绝整次输出。视频、序列轨不作为绘画轨提取。
 - 加 `--async` 后用 `fjb job status --id JOB --json` 跟踪，或 `fjb job cancel --id JOB --json` 取消。核对最终状态、数量、revision 和 stale，再检查输出。遇到缺失素材要报告，禁止偷偷改用旧稿、缓存或窗口截图。
 
+### 完稿复查
+
+以下示例假设 SC01 为 48 帧，下一镜是 SC02。把 SNAP 换为同一份快照的编号，每次指定一个未占用的本机目录。用到下一镜头的衔接检查只在任务允许查看相邻镜头时运行。
+
+```text
+fjb review inspect --snapshot SNAP --shot SC01 --frames 1:48 --kind rhythm --out ./rhythm --json
+fjb review inspect --snapshot SNAP --shot SC01 --frames 1:48 --kind framing --out ./framing --json
+fjb review inspect --snapshot SNAP --shot SC01 --frames 12:36 --kind alignment --out ./alignment --json
+fjb review inspect --snapshot SNAP --shot SC01 --frames 43:48 --kind cut --out ./cut --json
+```
+
+| 检查 | 查看什么 | 由画师判断 |
+| --- | --- | --- |
+| rhythm | 持帧、相邻画面、运动和缺格。复查提示前后几帧 | 是动作中断，还是刻意留拍 |
+| framing | 主体边界和重心、取景速度突变、回弹与背景投影 | 主体可能有多人，主动出框与夸张透视要看片 |
+| alignment | 同一道具和原画的相对位置、绑定和背景地标。可加标记 | 透视变化、遮挡、握点和脚底的真实接触 |
+| cut | 前镜最后 1 至 6 帧和后镜开头。用慢放和逐帧图检查动作与朝向 | 视线、动作阶段与跳切意图要结合相邻镜头 |
+
+前三种每次最多 240 帧。cut 的区间必须结束在镜尾，下一镜较短时连放只取真实帧。检查只生成报告。AI 先读 report.json 的 findings 和 measurements，再按 images 查看对应图片。人可以直接打开同目录的 index.html。结合 reason、suggestion、uncertainty 说明在哪一帧看到了什么，以及还不能确定什么。没有提示只说明现有证据未触发规则。
+
+手与道具的精确接触需要真实测点。把对应点写入 marks.json，在 alignment 那条命令增加 `--options ./marks.json`。每组按镜内帧递增，至少两个观测。a、b 是最终取景画面里的像素坐标，原点左上，向右及向下为正。首个观测作为基准，检查后续相对偏差。默认阈值 6 像素。hand-prop 对手和握点，foot-ground 对脚底和地面接触点，landmark 对需要相互对齐的两个地标。以下数字只演示格式。
+
+```json
+{"auto":true,"thresholdPx":6,"pairs":[{"kind":"hand-prop","points":[{"frame":12,"a":[420,260],"b":[422,260]},{"frame":16,"a":[427,260],"b":[447,262]}]}]}
+```
+
+复核 onsetFrame、frame、peakFrame 对应的起点、首次达到阈值和峰值。parallaxCompatible 为真时可能由正常视差解释。换了画面必须按新画面重测坐标。不要把同一组旧标记再传给修改稿来证明已经修好。没有测点时只能用画面和绑定信息找线索，无法直接确认手指、脚底或视线。
+
 ### 先看修改前后，再决定是否应用
 
 将方案保存为固定磁盘上的 UTF-8 JSON 文件。一次预览只处理一个镜头、一种操作。下面各行是独立的文件内容，一次选一行。第一行是调整明确的关键帧，不会自动设计运镜。
@@ -55,6 +83,15 @@ fjb frame render --snapshot SNAP --shot SC01 --frames 12:36 --layers background 
 | 复制 | `{"op":"copy","layer":1,"cell":2,"after":4}` | 完整复制第 2 格并插入第 4 格之后，保留原第 4 格，镜头增长 |
 | 调已有道具 | `{"op":"prop","layer":1,"cell":2,"canvas":1,"dx":10,"dy":-5,"ry":15,"scale":1.1,"focal":36}` | 位移单位为格内像素，右和下为正。scale 为相对倍率，rx、ry、rz 为绝对角度，focal 为 12 至 200 毫米，保留遮挡 |
 | 调背景机位 | `{"op":"background","track":1,"lens":48,"dx":-0.35,"roll":-7}` | 对已有可编辑材质场景的透视相机调焦距、平移和滚转。lens 为毫米，dx、dy、dz 为世界坐标增量，roll 为沿视线旋转的增量度数 |
+| 保持镜长 | `{"op":"redistribute","layer":1,"cells":[{"cell":1,"length":4},{"cell":2,"length":6}]}` | 假设原长 6 和 4 帧。第二格起点从第 7 帧移到第 5 帧，后续起点不变 |
+| 调已有运镜曲线 | `{"op":"curve","mode":"smooth"}` | 保留起止和中间机位，改变段内速度。区间首尾必须是已有摄像机键 |
+| 多格校正同一道具 | `{"op":"prop-track","layer":1,"cell":2,"canvas":1,"edits":[{"cell":2,"dx":4,"dy":-3},{"cell":3,"ry":12,"scale":1.02}]}` | 用第 2 格的指定画布确认实例，只改列出的完整格。保留每格独立遮挡 |
+| 背景相机转向 | `{"op":"background","track":1,"yaw":5,"pitch":-3,"dx":0.1,"roll":2,"lens":42}` | 在已有实时 3D 透视机位上向右转 5 度、低头 3 度，同时调位置、滚转和焦距 |
+
+- redistribute 至少选择两格。使用同一条绘画轨上按序相邻的完整格，中间不能有空档。每格至少 1 帧，前后合计必须相等。它只重新排这条轨的曝光，需检查与其他轨、特效和台词的配合。
+- curve 可选 linear、smooth、ease-in、ease-out，或 `{"op":"curve","mode":"custom","points":[0.32,0.32,0.64,0.84]}`。以取景框四角的平均位移衡量速度。检查 speed_before 与 speed_after 的 peak、entry_delta、exit_delta，并回看实际画面。接点变平顺时中段仍可能加快。硬切和静止段保留。
+- prop-track 的锚点和修改格都要完整位于选段内，edits 的格号递增。dx、dy 沿用道具摆位的格内像素增量，rx、ry、rz 指定目标角度，scale 按倍率。按实例关联，不能只看模型名或下一格画布序号。缺失或重复的实例要先核实。未列出的空格保持原样。
+- background 的 yaw、pitch 是相对当前朝向的增量，正值向右转或向上抬头。影像已经烘焙、镜头锁定、无法维持段外投影时会拒绝。若出现 guard_source_indices，它给出从 0 开始的源样本序号，不要当作镜内帧号。
 
 - camera 的每个键指定 frame，并填写要变更的字段。x、y 为像素，scale 为取景倍率，rot 为角度。空间机位支持 lens、dist、pitch、yaw、shiftX、shiftY。避免同时填写互相矛盾的距离与倍率。已有键保留其余设置，缺键时从原取景采样。为维持选段外的相机采样，可能在段外增加保护键，核对 summary.guard_frames。无法保真时会拒绝。
 - 帧格与道具操作须让区间覆盖源格及目标格的完整曝光。调整格长、复制格会改变镜长，后面镜头的全片起点随之变化。核对 delta 与 duration。用户要求锁定总长时不要替用户改变镜长。移动保留本镜时长。
@@ -66,6 +103,28 @@ fjb frame render --snapshot PREVIEW --shot SC01 --frames 12:36 --layers compare 
 ```
 
 先取预览返回的 `preview` 替换 PREVIEW。它也可用于只读的时间轴、机位和出图查询。左右图在相同镜内帧对照，左边原稿，右边方案。镜长有变化时，建议检查到修改前后两个镜长的较大值，超出某一版时长的半边透明。检查动作落点、边界、构图及遮挡，把变动和限制告诉画师。预览不改变原稿。
+
+### 同步对比与交稿复核
+
+对同一份 live 快照执行两次 edit preview，生成两种独立方案。不要各取一次快照。把返回的两个预览编号分别代入 PREVIEW_A 与 PREVIEW_B。
+
+```text
+fjb review compare --snapshot PREVIEW_A --against PREVIEW_B --shot SC01 --frames 1:48 --out ./compare --json
+fjb review compare --snapshot PREVIEW_A --against PREVIEW_B --shot SC01 --frames 1:48 --align 7,5,10 --out ./impact --json
+fjb review diff --snapshot SNAP --against PREVIEW_A --shot SC01 --frames 1:24 --out ./planned --json
+```
+
+compare 每次至多 720 帧，默认按帧号并排循环。`--align 7,5,10` 把原稿第 7 帧、A 版第 5 帧和 B 版第 10 帧放在同一时刻。用真实动作落点替换数字，原稿落点必须在区间内。灰底表示该版超出时长。可以单独放大一版，空格暂停，方向键逐帧。
+
+diff 的范围是计划允许变动的区间，必须覆盖方案原本的编辑范围。它还会核对其他镜头和隐藏层，列出镜长、顺移、运镜、道具、文字、特效和手绘等数据变化。对照预览时自动采用该预览作为方案。若用户确认应用 A，先释放 B 腾出快照名额。再按下节应用，保留原始 SNAP 和 A，取一次新的 live 快照作为 FINAL。
+
+```text
+fjb review diff --snapshot SNAP --against FINAL --plan PREVIEW_A --shot SC01 --frames 1:24 --out ./delivery --json
+```
+
+对照 changes、deviations、needs_review 和 totals。区分预期联动、保护键、原画变化、范围外变化以及未能核对的部分。看见差异先定位，不能自行覆盖。省略方案时可以比较两份快照，但身份不明确的格或时长连带变化需人工核实。交稿前还应看实际成片。报告和对照图都含工程信息，请留在可信的本机目录。
+
+### 应用和撤销
 
 只有画师确认采用本方案且在同一菜单勾选 **允许应用与撤销** 后才执行 apply。这个开关会允许同账户本机程序在本次授权剩余时间内执行修改。应用会改变当前工程，随后遵循软件现有的保存设置。REV 用预览返回的 revision，Q1 换成这次操作自己的请求号。相同请求重试沿用同号，成功回执不代表撤销后重新应用。不同请求不要重用同号。
 
