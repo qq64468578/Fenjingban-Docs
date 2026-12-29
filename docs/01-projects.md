@@ -1,8 +1,8 @@
 # 01　认清工程、画稿和时间
 
-适用分镜板 R7.42.2。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
+适用分镜板 R7.43。接到「把这个镜头调一下」，先辨认用户说的是画稿、合成后的取景，还是三维场景里的机位。只问用法时，给出选择对象、操作和预期结果。只要方案时，停在方案。需要动文件时，使用授权的副本。
 
-## R7.37　本机 CLI 检查和优化完成稿
+## 本机 CLI 检查和优化完成稿
 
 本机 CLI 适合在画完后复查和改稿。用户只要求检查时，读画面、时间轴和机位，报告问题所在镜头与帧号。要求试改时先做预览，得到用户对这份方案的确认再应用。只给出手册链接不会开放工程。调用方需要在画师的电脑上运行本机程序。本机接口不需要联网或 AI 账号，外部 AI 工具如何处理数据取决于该工具。不要自动外发画面、路径或台词。
 
@@ -128,6 +128,72 @@ fjb frame render --snapshot PREVIEW --shot SC01 --frames 12:36 --layers compare 
 
 先取预览返回的 `preview` 替换 PREVIEW。它也可用于只读的时间轴、机位和出图查询。左右图在相同镜内帧对照，左边原稿，右边方案。镜长有变化时，建议检查到修改前后两个镜长的较大值，超出某一版时长的半边透明。检查动作落点、边界、构图及遮挡，把变动和限制告诉画师。预览不改变原稿。
 
+### R7.43　分对象铺底色
+
+先拿一个有代表性的格试做。假设 SC01 共 36 帧，第 1 轨的第 1 格占第 1–8 帧，第 25–36 帧已画好。用刚生成的 live 快照，先查整镜与首格。
+
+```text
+fjb timeline export --snapshot SNAP --shot SC01 --frames 1:36 --json
+fjb canvas list --snapshot SNAP --shot SC01 --frames 1:36 --layer 1 --json
+fjb canvas list --snapshot SNAP --shot SC01 --frames 1:8 --layer 1 --cell 1 --canvas 1 --json
+```
+
+- `cell` 是轨内格号。轨、格、画布、镜内帧都从 1 开始。用 `first`、`last`、`whole` 确认整格范围。授权只覆盖一部分、或排除帧擦到一帧的格都要跳过。长曝光只做一次。
+- `canvas` 按从底到顶数所有画布，`line` 只数普通线稿画布，空画布也占号。`base` 是已关联底色的实际画布号。核对 `linked`、`sources`、`bases`、`shown`、`locked` 及 `ink.path_info`。同一批都用开始时的编号，应用后另取新快照，重查画布。时间轴补空格时，旧文件的格号可能不同。
+- 套索和轮廓用该格首帧、运镜前的纸面像素。左上角为原点，右和下为正。查看 `size` 和 `to_paper`。若矩阵为 `[a,b,c,d,tx,ty,g,h,i]`，用 `w=g*x+h*y+i` 将局部点换成 `[(a*x+c*y+tx)/w,(b*x+d*y+ty)/w]`。位图点先加 `content_offset`。不要把取景后的图像坐标直接交给套索。
+
+把下面的示意方案保存为 UTF-8 JSON，按实际画稿替换轨、格、线稿和坐标。这里圈的是第一个对象。第 6 格和第 25–36 帧都受保护。
+
+```json
+{
+  "op": "fill-batch",
+  "exclude": {"cells":[{"layer":1,"cell":6}],"frames":[[25,36]]},
+  "targets": [
+    {"mode":"enclose","layer":1,"cell":1,"line":1,"scope":[[68,70],[458,70],[458,294],[68,294]],"color":"#FFBE48","gap":0}
+  ]
+}
+```
+
+```text
+fjb edit preview --snapshot SNAP --shot SC01 --frames 1:36 --patch ./fill.json --json
+fjb frame render --snapshot PREVIEW --shot SC01 --frames 1:36 --layers compare --out ./fill-review --json
+```
+
+PREVIEW 用这次返回的 `preview`。先看 `summary` 的逐项原因、`review`、`review_cells` 和 `check_frame`，对照左侧原图与右侧预览。分别换用 `ink` 看矢量线、`bases` 看关联底色、`visible` 看最终遮挡，每次换一个新目录。把两张分层图简单叠在一起会丢失前后关系。局部没有填上，先看是否跳过、残缺或已有手绘。
+
+| 想做什么 | 如何写目标 |
+| --- | --- |
+| 给同格三个对象分别上色 | 在 `targets` 写三条，分别指定 `line` 和范围。多张线共同围一个对象才用 `lines` 或 `canvases`。 |
+| 按范围处理 | 每条都写 `layer`，从 `cell`、`cells`、`frames` 选一种范围，再从 `line`、`lines`、`canvas`、`canvases`、`base` 选一种定位。先合并排除条件。 |
+| 沿线稿包围 | `enclose` 指定 `scope`。从 `gap` 为 0 开始，细小断口可试着加到实际缝宽，检查 `gap_hint` 和 `bridges`。套索边本身不封口。用 `"holes":[[107,103]]` 在要保留的空区各点一次。 |
+| 自己指定形状 | `polygon` 用同名点列直接画色面。`under` 用 `scope` 铺满圈定范围。大开口请贴着结构描边，先看空洞、袖口和前后遮挡。 |
+| 管理底色 | `create` 建空底层。`style` 调 `visible`、`locked`、`opacity` 或 `position`。`recolor` 改颜色，`clear` 清色面并保留关联，`rebuild` 随新轮廓重算。`inspect` 单独一批只检查。 |
+| 复用颜色 | `color` 可用 `#RRGGBB`、`#RRGGBBAA` 或 0–255 整数通道数组。也可改写成 `"sample":{"layer":1,"cell":6,"base":1}`，用本次完整范围内已确认的单一色面取色，该格只读。 |
+
+一镜一批，最多 128 条，展开后合计访问不超过 256 格，文件最多 12288 字节。`gap` 取 0–40 纸面像素，`scope` 或 `polygon` 各 3–512 点，留空种子最多 24 个。开口、擦除、蒙版、混合笔画、关联不清和多源相对运动都要看实际结果。出现 `UNKNOWN_BASE` 或 `CHECK_MANUAL_BASE` 时保留手绘，勿自动覆盖。自动包围不用于视频、抽帧序列和纯位图线稿。
+
+若画师明确要求替换已确认关联的手工单色面，先核对原层，再在 `recolor`、`clear` 或 `rebuild` 上设置 `"replace":true`。用同一预览导出 `compare`，包含 `summary.compare_required` 中每个格的首帧。缺失时会返回 `REVIEW_REQUIRED`。出图成功后仍须人工看图并确认。无变化的批次无需应用。
+
+### R7.43　为整镜匹配已登记的 3D 背景
+
+1. 授权后，由操作者点 **文件 → 本机 CLI → 登记 3D 背景…**，选可信的本机 Blender 文件及其依赖。可以挑场景、合集和相机分段，优先核对「背景」合集。核对首、中、尾小样后确认。分镜板会关闭自动执行脚本，仍然需要可信来源。需要插件才能正确求值的场景请核对机位。
+2. 重新取得 live 快照。用 `shot list`、`background list` 和实际手绘构图匹配，列出每镜的选择和理由。公司工程里标题和素材名可能不可见，请按镜号、小样和用户确认的对应关系工作。片段长度相同不能证明匹配。已有背景的镜头跳过，包括隐藏的背景。
+3. 例如 SC02 有 16 帧，创建只含 `{"op":"background-import","asset":"ASSET","timing":"match"}` 的 UTF-8 JSON。ASSET 换成当前清单的 `asset` 原值。不要传路径、脚本或相机设定。一个预览覆盖一整镜。
+
+```text
+fjb shot list --snapshot SNAP --json
+fjb background list --snapshot SNAP --out ./posters --json
+fjb edit preview --snapshot SNAP --shot SC02 --frames 1:16 --patch ./scene.json --json
+fjb frame render --snapshot PREVIEW --shot SC02 --frames 1:16 --layers compare --out ./scene-review --json
+fjb camera export --snapshot PREVIEW --shot SC02 --track background --samples frames --json
+```
+
+默认 `match` 要求动态素材的帧数和帧率一致，单帧可以全镜停住。`fit` 对齐首尾，中间可能跳帧或重复。`hold` 每帧前进一个源帧，过长裁尾、过短停在末帧。核对 `summary.track`、脚底、视线、切点、速度和遮挡。`check_object_overlap` 提醒检查是否导入了已有的独立模型。原物体机位保持原样。
+
+登记最多 32 段，每段至多 7200 源帧，整批上限 512 MiB。确认新登记会替换原清单，旧的未应用导入预览失效。换工程、撤销授权或到期后需重新授权和登记。已应用的背景可随工程保存。要从源更新模型，请保留原场景和资源。修改已有背景的机位仍用 `background`。
+
+两类操作都先复查再按下面的「应用和撤销」操作。分批应用后，逐批更新快照和修改编号，不把上次的请求号重复用于其他方案。
+
 ### 同步对比与交稿复核
 
 对同一份 live 快照执行两次 edit preview，生成两种独立方案。不要各取一次快照。把返回的两个预览编号分别代入 PREVIEW_A 与 PREVIEW_B。
@@ -185,6 +251,12 @@ fjb snapshot release --snapshot SNAP --json
 - 界面镜内帧从第 1 帧计。第 1 帧的起点是零秒。若没有其他偏移，前镜 75 帧，第二镜第 37 帧对应全片第 112 帧。时间轴出现片头留白、负前导或裁剪时要按实际镜头起点换算。
 - Blender 源段计入首尾。F112 到 F360 共 249 帧。原速同帧率，放在镜内第 3 帧开始，则第 3 帧对应 F112，第 251 帧对应 F360。变速、定格和节奏重映射后，直接读取「对应源帧」。
 - 对齐表至少列出片内时间、全片位置、镜号、镜内帧、源帧和动作标志。未知处标「待核」，尤其是变帧率视频和切镜点。
+
+## 在同一工程中另存版本
+
+在正在编辑的文件夹工程中，选 **文件 → 另存为新版本…**，输入版本名。比如 V01 会建议 V02，跳过已用名称。不需要输入目录和扩展名。确认后，当前未保存的编辑也会进入新版本。写入和核对成功后，窗口切换到新入口，此后保存只更新这个版本。单文件或未保存的工程，先选择「另存为…」创建文件夹工程。
+
+一个文件夹可以有多个 `.fjbproj` 入口。打开整个文件夹可选版本，打开具体入口则进入指定版本。各版本会共用工程资源，移动、备份和异机测试请保留完整文件夹。需要完全独立时另做整份副本。旧版无法完整识别新合并画布和自动底色关联。回退时打开升级前的稿件。
 
 ## 重复打开提醒
 
